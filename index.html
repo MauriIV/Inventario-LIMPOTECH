@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inventario LIMPOTECH - Gestión de Lotes y Trazabilidad</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background-color: #f4f4f9; color: #333; }
+        .container { max-width: 1200px; margin: auto; padding: 20px; background: white; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        
+        .app-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        h1 { 
+            text-align: left;
+            color: #4055ff; /* Azul */
+            font-size: 2.2em; 
+            padding: 0; 
+            margin: 0; 
+        }
+        
+        .flag-group {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .flag-group img {
+            width: 25px;
+            height: auto;
+        }
+
+        h2 { 
+            border-bottom: 2px solid #ed6e00; /* Naranja */
+            padding-bottom: 5px; 
+            color: #4055ff; /* Azul */
+            margin-top: 30px; 
+        }
+        .form-section, .report-section { 
+            background: #fff3e0; /* Naranja muy claro */
+            padding: 15px; 
+            border-radius: 6px; 
+            margin-bottom: 20px; 
+        }
+        
+        input[type="text"], input[type="number"], input[type="password"], select { 
+            width: 100%; 
+            padding: 10px; 
+            margin: 8px 0; 
+            display: inline-block; 
+            border: 1px solid #ccc; 
+            border-radius: 4px; 
+            box-sizing: border-box; 
+        }
+        button { 
+            background-color: #ed6e00; /* Naranja */
+            color: white; 
+            padding: 10px 15px; 
+            border: none; 
+            border-radius: 4px; 
+            cursor: pointer; 
+            margin-top: 10px; 
+            font-size: 16px; 
+            transition: background-color 0.3s; 
+        }
+        button:hover { background-color: #c25a00; }
+        .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 20px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; background: #fff; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        th { background-color: #ffe0b2; color: #4055ff; } 
+        .alert-low { background-color: #f7a36c; color: #e65100; font-weight: bold; padding: 5px; border-radius: 3px; } 
+        .csv-button-group { margin-left: 15px; display: inline-block; }
+        .csv-button-group button { 
+            background-color: #4055ff; /* Azul para Exportar */
+            margin-right: 5px;
+            margin-top: 0;
+        }
+        .csv-button-group button:hover { background-color: #3344cc; }
+
+        #login-screen { 
+            display: none; 
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div id="main-app">
+            <div class="app-header">
+                <h1>Inventario LIMPOTECH</h1>
+                
+                <div class="flag-group" title="Argentina/Brasil">
+                    <img src="https://flagcdn.com/w20/ar.png" alt="Bandera de Argentina">
+                    <img src="https://flagcdn.com/w20/br.png" alt="Bandera de Brasil">
+                </div>
+            </div>
+            
+            <h2>1. Registro de Lote (Entrada de Stock Base)</h2>
+            <div class="form-section">
+                <div class="grid-3">
+                    <input type="text" id="prodEntrada" placeholder="Producto (Ej: Jabón Líquido)" required>
+                    <input type="number" id="cantEntrada" placeholder="Cantidad (Litros/Kilos/Unidades)" required min="0.1">
+                    <input type="text" id="loteProveedor" placeholder="Lote Proveedor (Ej: PV092025)" required>
+                </div>
+                <button onclick="iniciarRegistroLote()">Registrar Entrada de Lote</button>
+                <p id="msgEntrada"></p>
+            </div>
+
+            <h2>2. Fraccionamiento y Creación de Botellas</h2>
+            <div class="form-section">
+                <label for="idBaseFraccionar">Seleccionar Lote Base:</label>
+                <select id="idBaseFraccionar"></select> 
+
+                <div class="grid-3">
+                    <input type="number" id="cantFraccionar1" placeholder="Botellas de 1 L" value="0" min="0">
+                    <input type="number" id="cantFraccionar500" placeholder="Botellas de 500 ml" value="0" min="0">
+                    <input type="number" id="cantFraccionar130" placeholder="Botellas de 130 ml" value="0" min="0">
+                </div>
+                <button onclick="registrarFraccionamento()">Registrar Fraccionamiento</button>
+                <p id="msgFraccionamento"></p>
+            </div>
+
+            <h2>3. Registro de Salida / Venta</h2>
+            <div class="form-section">
+                <label for="idFraccionadoVenta">Seleccionar Producto Fraccionado para Venta:</label>
+                <select id="idFraccionadoVenta"></select>
+
+                <div class="grid-3">
+                    <input type="number" id="cantVenta" placeholder="Cantidad de Unidades (Botellas)" required min="1">
+                    <input type="text" id="zonaVenta" placeholder="Zona/Lugar de Venta" required>
+                    <input type="text" id="responsableVenta" placeholder="Responsable" required>
+                </div>
+                <button onclick="registrarSalida()">Registrar Venta/Salida</button>
+                <p id="msgVenta"></p>
+            </div>
+
+            <h2>4. Stock Actual y Trazabilidad</h2>
+            <div class="report-section">
+                <button onclick="mostrarReporte()">Actualizar Reportes</button>
+                
+                <h3>
+                    Reportes de Inventario (Exportar a Excel)
+                    <div class="csv-button-group">
+                        <button onclick="exportarLotesBaseCSV()">
+                            Lotes BASE (Litros)
+                        </button>
+                        <button onclick="exportarFraccionadosCSV()">
+                            Stock FRACCIONADO (Unidades)
+                        </button>
+                    </div>
+                </h3>
+                
+                <h4>Stock por Lote Base (Litros) - <small>Clic [x] para Eliminar</small></h4>
+                <div id="reporteLotesBase"></div>
+
+                <h4>Stock de Productos Fraccionados (Unidades) - <small>Clic [x] para Eliminar</small></h4>
+                <div id="reporteFracionados"></div>
+
+                <h4>Trazabilidad (Últimas Salidas)</h4>
+                <div id="reporteSalidas"></div>
+
+            </div>
+        </div>
+    </div>
+    
+    <footer style="text-align: center; margin-top: 20px; font-size: 12px; color: #6c757d;">
+        Derechos Reservados LIMPOTECH®
+    </footer>
+
+    <script src="config.js"></script>
+    <script src="main.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            inicializarApp(); 
+        });
+    </script>
+</body>
+</html>
