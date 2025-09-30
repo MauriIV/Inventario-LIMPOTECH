@@ -100,13 +100,23 @@
                 </div>
             </div>
             
-            <h2>1. Registro de Lote (Entrada de Stock Base)</h2>
+            <h2>1. Registro de Lote (Entrada de Stock)</h2>
             <div class="form-section">
                 <div class="grid-3">
                     <input type="text" id="prodEntrada" placeholder="Producto (Ej: Jabón Líquido)" required>
-                    <input type="number" id="cantEntrada" placeholder="Cantidad (Litros/Kilos/Unidades)" required min="0.1">
+                    <input type="number" id="cantEntrada" placeholder="Cantidad Total (Litros/Unidades)" required min="0.1">
                     <input type="text" id="loteProveedor" placeholder="Lote Proveedor (Ej: PV092025)" required>
                 </div>
+                
+                <div class="grid-3">
+                    <select id="tipoEntrada" onchange="mostrarCampoUnidad()">
+                        <option value="BASE">Tipo: Lote BASE (para Fraccionar)</option>
+                        <option value="FRACCIONADO">Tipo: Lote Fraccionado (Directo)</option>
+                    </select>
+                    <input type="text" id="unidadEntrada" placeholder="Unidad (Ej: 1 L, 5 L, Botella)" disabled>
+                    <div></div>
+                </div>
+
                 <button onclick="iniciarRegistroLote()">Registrar Entrada de Lote</button>
                 <p id="msgEntrada"></p>
             </div>
@@ -117,10 +127,17 @@
                 <select id="idBaseFraccionar"></select> 
 
                 <div class="grid-3">
+                    <input type="number" id="cantFraccionar5" placeholder="Botellas de 5 L" value="0" min="0">
+                    <input type="number" id="cantFraccionar2" placeholder="Botellas de 2 L" value="0" min="0">
                     <input type="number" id="cantFraccionar1" placeholder="Botellas de 1 L" value="0" min="0">
+                </div>
+                
+                <div class="grid-3">
                     <input type="number" id="cantFraccionar500" placeholder="Botellas de 500 ml" value="0" min="0">
                     <input type="number" id="cantFraccionar130" placeholder="Botellas de 130 ml" value="0" min="0">
+                    <div></div>
                 </div>
+
                 <button onclick="registrarFraccionamento()">Registrar Fraccionamiento</button>
                 <p id="msgFraccionamento"></p>
             </div>

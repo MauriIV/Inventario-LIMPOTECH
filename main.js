@@ -7,25 +7,6 @@ const AUTH_PASS = '234550';
 
 
 // ==============================================================================
-// 1. CONTROL DE ACCESO (LOGIN) - ELIMINADO PARA ACCESO DIRECTO
-// ==============================================================================
-/*
-function checkLogin() {
-    const user = document.getElementById('user-input').value.trim();
-    const pass = document.getElementById('pass-input').value.trim();
-    const msgEl = document.getElementById('login-msg');
-
-    if (user === AUTH_USER && pass === AUTH_PASS) {
-        document.getElementById('login-screen').style.display = 'none';
-        document.getElementById('main-app').style.display = 'block';
-        inicializarApp();
-    } else {
-        msgEl.textContent = '❌ Credenciales inválidas.';
-    }
-}
-*/
-
-// ==============================================================================
 // 2. UTILIDADES Y FUNCIONES AUXILIARES
 // ==============================================================================
 
@@ -52,6 +33,26 @@ const generarID = (tipo, loteProveedor, sufijo = '') => {
     id += `-${randomSeq}`;
     return id;
 };
+
+// --------------------------------------------------------------------------------
+// NUEVA FUNCIÓN: Muestra/oculta el campo de unidad según el tipo de registro
+// --------------------------------------------------------------------------------
+function mostrarCampoUnidad() {
+    const tipo = document.getElementById('tipoEntrada').value;
+    const unidadInput = document.getElementById('unidadEntrada');
+
+    if (tipo === 'FRACCIONADO') {
+        unidadInput.placeholder = 'Unidad (Ej: 1 L, 5 L, Botella)';
+        unidadInput.disabled = false;
+        unidadInput.required = true;
+    } else {
+        unidadInput.value = '';
+        unidadInput.placeholder = 'Unidad (NO NECESARIA para Lote BASE)';
+        unidadInput.disabled = true;
+        unidadInput.required = false;
+    }
+}
+
 
 // ==============================================================================
 // 3. FUNCIÓN DE INICIALIZACIÓN Y CARGA DE DROPDOWNS
@@ -88,7 +89,7 @@ async function carregarFracionadosDropdown() {
         .order('id_interno', { ascending: false });
 
     const select = document.getElementById('idFraccionadoVenta');
-    select.innerHTML = '<option value="">-- Seleccione un Producto Fraccionado --</option>';
+    select.innerHTML = '<option value="">-- Seleccione un Producto Fraccionado para Venta --</option>';
 
     if (error) {
         console.error('Error al cargar fraccionados:', error);
@@ -108,6 +109,7 @@ async function inicializarApp() {
     await carregarLotesBaseDropdown();
     await carregarFracionadosDropdown();
     await mostrarReporte();
+    mostrarCampoUnidad(); // Inicializa el campo de unidad (oculto)
 }
 
 // ==============================================================================
@@ -161,10 +163,15 @@ async function eliminarLote(idInterno, tabla) {
 // 5. REGISTRO DE DATOS (Entrada, Fraccionamiento, Venta)
 // ==============================================================================
 
+// --------------------------------------------------------------------------------
+// FUNCIÓN MEJORADA: Lee los campos del formulario, sin usar el prompt.
+// --------------------------------------------------------------------------------
 async function iniciarRegistroLote() {
     const prod = document.getElementById('prodEntrada').value.trim();
     const cant = parseFloat(document.getElementById('cantEntrada').value);
     const loteProv = document.getElementById('loteProveedor').value.trim();
+    const tipo = document.getElementById('tipoEntrada').value; // NUEVO: Tipo de lote (BASE o FRACCIONADO)
+    const unidad = document.getElementById('unidadEntrada').value.trim(); // NUEVO: Unidad para Fraccionado Directo
     const msgEl = document.getElementById('msgEntrada');
 
     if (!prod || !cant || !loteProv || cant <= 0) {
@@ -172,21 +179,22 @@ async function iniciarRegistroLote() {
         return;
     }
     
-    const tipo = prompt("¿El lote es para fraccionamiento (Base) o ya está fraccionado (Unidad)?\n\n1: Lote BASE (Litros/Kilos)\n2: Lote YA FRACCIONADO (Unidades)");
+    // Verificación adicional para Lote Fraccionado Directo
+    if (tipo === 'FRACCIONADO' && !unidad) {
+        msgEl.textContent = '⚠️ Para un Lote Fraccionado (Directo), la Unidad (Ej: 1 L) es obligatoria.';
+        return;
+    }
 
-    if (tipo === '1') {
+    if (tipo === 'BASE') {
         registrarLoteBase(prod, cant, loteProv, msgEl);
-    } else if (tipo === '2') {
-        const unidad = prompt("¿Cuál es la unidad del producto (Ej: 1 L, 500 ml, Botella)?");
-        if (unidad) {
-            registrarLoteFraccionadoDirecto(prod, cant, loteProv, unidad, msgEl);
-        } else {
-            msgEl.textContent = '⚠️ La unidad del producto fraccionado es obligatoria. Registro cancelado.';
-        }
+    } else if (tipo === 'FRACCIONADO') {
+        registrarLoteFraccionadoDirecto(prod, cant, loteProv, unidad, msgEl);
     } else {
-        msgEl.textContent = '❌ Registro cancelado. Elija 1 o 2.';
+        // Esto solo ocurriría si el select no está bien configurado
+        msgEl.textContent = '❌ Error de tipo de registro no reconocido.';
     }
 }
+
 
 async function registrarLoteBase(prod, cant, loteProv, msgEl) {
     const idInterno = generarID('E', loteProv);
@@ -240,19 +248,28 @@ async function registrarLoteFraccionadoDirecto(prod, cant, loteProv, unidad, msg
     carregarFracionadosDropdown();
 }
 
+// --------------------------------------------------------------------------------
+// FUNCIÓN MEJORADA: Ahora incluye 5L y 2L en el cálculo de consumo
+// --------------------------------------------------------------------------------
 async function registrarFraccionamento() {
     const idBase = document.getElementById('idBaseFraccionar').value;
+    // Nuevos campos
+    const cant5L = parseInt(document.getElementById('cantFraccionar5').value) || 0; 
+    const cant2L = parseInt(document.getElementById('cantFraccionar2').value) || 0; 
+    // Campos existentes
     const cant1L = parseInt(document.getElementById('cantFraccionar1').value) || 0;
     const cant500ml = parseInt(document.getElementById('cantFraccionar500').value) || 0;
     const cant130ml = parseInt(document.getElementById('cantFraccionar130').value) || 0;
     const msgEl = document.getElementById('msgFraccionamento');
 
-    if (!idBase || (cant1L + cant500ml + cant130ml) === 0) {
-        msgEl.textContent = '⚠️ Seleccione un ID Base y la cantidad de botellas.';
+    // Verificación de campos
+    if (!idBase || (cant5L + cant2L + cant1L + cant500ml + cant130ml) === 0) {
+        msgEl.textContent = '⚠️ Seleccione un Lote Base y la cantidad de botellas a fraccionar.';
         return;
     }
 
-    const litrosConsumidos = (cant1L * 1) + (cant500ml * 0.5) + (cant130ml * 0.13);
+    // Cálculo de Litros Consumidos (Actualizado con 5L y 2L)
+    const litrosConsumidos = (cant5L * 5) + (cant2L * 2) + (cant1L * 1) + (cant500ml * 0.5) + (cant130ml * 0.13);
 
     const { data: loteBaseData, error: loteBaseError } = await supabase
         .from('lotes_base')
@@ -284,9 +301,14 @@ async function registrarFraccionamento() {
     const loteProv = loteBaseData.lote_fornecedor;
     const inserts = [];
 
-    if (cant1L > 0) inserts.push({ id_interno: generarID('F', loteProv, '1L'), id_lote_base: idBase, produto: loteBaseData.produto, unidade: '1 L', quantidade_inicial: cant1L, quantidade_atual: cant1L });
-    if (cant500ml > 0) inserts.push({ id_interno: generarID('F', loteProv, '500ml'), id_lote_base: idBase, produto: loteBaseData.produto, unidade: '500 ml', quantidade_inicial: cant500ml, quantidade_atual: cant500ml });
-    if (cant130ml > 0) inserts.push({ id_interno: generarID('F', loteProv, '130ml'), id_lote_base: idBase, produto: loteBaseData.produto, unidade: '130 ml', quantidade_inicial: cant130ml, quantidade_atual: cant130ml });
+    // Inserción de 5L y 2L
+    if (cant5L > 0) inserts.push({ id_interno: generarID('F', loteProv, '5L'), id_lote_base: idBase, produto: loteBaseData.produto, unidad: '5 L', quantidade_inicial: cant5L, quantidade_atual: cant5L });
+    if (cant2L > 0) inserts.push({ id_interno: generarID('F', loteProv, '2L'), id_lote_base: idBase, produto: loteBaseData.produto, unidad: '2 L', quantidade_inicial: cant2L, quantidade_atual: cant2L });
+
+    // Inserción de 1L, 500ml y 130ml (existentes)
+    if (cant1L > 0) inserts.push({ id_interno: generarID('F', loteProv, '1L'), id_lote_base: idBase, produto: loteBaseData.produto, unidad: '1 L', quantidade_inicial: cant1L, quantidade_atual: cant1L });
+    if (cant500ml > 0) inserts.push({ id_interno: generarID('F', loteProv, '500ml'), id_lote_base: idBase, produto: loteBaseData.produto, unidad: '500 ml', quantidade_inicial: cant500ml, quantidade_atual: cant500ml });
+    if (cant130ml > 0) inserts.push({ id_interno: generarID('F', loteProv, '130ml'), id_lote_base: idBase, produto: loteBaseData.produto, unidad: '130 ml', quantidade_inicial: cant130ml, quantidade_atual: cant130ml });
     
     const { error: insertError } = await supabase
         .from('lotes_fracionados')
@@ -297,7 +319,7 @@ async function registrarFraccionamento() {
         return;
     }
     
-    msgEl.textContent = `✅ Fraccionamiento concluido! Consumidos ${litrosConsumidos.toFixed(2)} L.`;
+    msgEl.textContent = `✅ Fraccionamiento concluido! Consumidos ${litrosConsumidos.toFixed(2)} L del Lote Base ${idBase}.`;
     mostrarReporte();
     carregarLotesBaseDropdown(); 
     carregarFracionadosDropdown();
